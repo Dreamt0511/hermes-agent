@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { closeActiveTab } from '@/app/chat/close-tab'
 import { $terminalTakeover, setTerminalTakeover } from '@/app/right-sidebar/store'
 import { closeActiveTerminal, createTerminal, cycleTerminal } from '@/app/right-sidebar/terminal/terminals'
-import { layoutHasRootSide } from '@/components/pane-shell/tree/store'
+import { activateTreeTabSlot, layoutHasRootSide } from '@/components/pane-shell/tree/store'
 import { contributedKeybindHandler, PROFILE_SLOT_COUNT, SESSION_SLOT_COUNT } from '@/lib/keybinds/actions'
 import { comboAllowedInInput, comboFromEvent, isEditableTarget } from '@/lib/keybinds/combo'
 import { $repoStatus } from '@/store/coding-status'
@@ -80,7 +80,13 @@ export function useKeybinds(deps: KeybindRuntimeDeps): void {
   const profileSwitchHandlers: HandlerMap = {}
 
   for (let slot = 1; slot <= PROFILE_SLOT_COUNT; slot += 1) {
-    profileSwitchHandlers[`profile.switch.${slot}`] = () => switchProfileToSlot(slot)
+    // ⌘1…⌘9 switch the FOCUSED zone's tab when it's a real tab strip; only a
+    // single-pane (or unfocused) layout falls through to the profile switch.
+    profileSwitchHandlers[`profile.switch.${slot}`] = () => {
+      if (!activateTreeTabSlot(slot)) {
+        switchProfileToSlot(slot)
+      }
+    }
   }
 
   const goToSession = (sessionId: null | string) => {

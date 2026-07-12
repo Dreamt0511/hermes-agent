@@ -17,6 +17,7 @@ import { clearAllPaneSizeOverrides } from '@/store/panes'
 import {
   allPaneIds,
   type DropPosition,
+  findGroup,
   findGroupOfPane,
   groupLeafIds,
   insertAtGroup,
@@ -218,6 +219,9 @@ export function trackActiveTreeGroup(): () => void {
   }
 }
 
+const isUncloseablePane = (paneId: string): boolean =>
+  Boolean((registry.getArea('panes').find(c => c.id === paneId)?.data as { uncloseable?: boolean } | undefined)?.uncloseable)
+
 /** ⌘W "main tabs always": close the MAIN (workspace) zone's active tab, unless
  *  it's the uncloseable workspace itself. Returns false when there's nothing to
  *  close, so ⌘W stays a no-op — it never closes the window. */
@@ -225,18 +229,65 @@ export function closeWorkspaceTab(): boolean {
   const tree = $layoutTree.get()
   const active = tree ? findGroupOfPane(tree, 'workspace')?.active : null
 
-  if (!active) {
-    return false
-  }
-
-  const uncloseable = (registry.getArea('panes').find(c => c.id === active)?.data as { uncloseable?: boolean } | undefined)
-    ?.uncloseable
-
-  if (uncloseable) {
+  if (!active || isUncloseablePane(active)) {
     return false
   }
 
   closeTreePane(active)
+
+  return true
+}
+
+/** Closeable siblings of `paneId` within its group, split by position — powers
+ *  the tab menu's Close-others / Close-to-the-right verbs (and their enablement). */
+function closeableTreeSiblings(paneId: string): { others: string[]; right: string[] } {
+  const tree = $layoutTree.get()
+  const panes = (tree ? findGroupOfPane(tree, paneId) : null)?.panes ?? []
+  const idx = panes.indexOf(paneId)
+
+  return {
+    others: panes.filter(id => id !== paneId && !isUncloseablePane(id)),
+    right: panes.filter((id, i) => i > idx && !isUncloseablePane(id))
+  }
+}
+
+/** Closeable-tab counts for a tab's menu enablement (`all` includes self). */
+export function treeTabCloseTargets(paneId: string): { all: number; others: number; right: number } {
+  const { others, right } = closeableTreeSiblings(paneId)
+
+  return { all: others.length + (isUncloseablePane(paneId) ? 0 : 1), others: others.length, right: right.length }
+}
+
+export function closeOtherTreeTabs(paneId: string): void {
+  closeableTreeSiblings(paneId).others.forEach(closeTreePane)
+}
+
+export function closeTreeTabsToRight(paneId: string): void {
+  closeableTreeSiblings(paneId).right.forEach(closeTreePane)
+}
+
+/** Close every closeable tab in `paneId`'s group (the uncloseable workspace stays). */
+export function closeAllTreeTabs(paneId: string): void {
+  const tree = $layoutTree.get()
+  const panes = (tree ? findGroupOfPane(tree, paneId) : null)?.panes ?? []
+
+  panes.filter(id => !isUncloseablePane(id)).forEach(closeTreePane)
+}
+
+/** ⌘1…⌘9: activate the Nth tab of the FOCUSED zone (the interaction tracker's
+ *  group), but only when it's a real tab strip (≥2 panes). Returns false so the
+ *  caller falls back to its default (profile switch) — the number keys mean
+ *  "switch tab" only while a multi-tab zone holds focus. */
+export function activateTreeTabSlot(slot: number): boolean {
+  const groupId = $activeTreeGroup.get()
+  const tree = $layoutTree.get()
+  const panes = (groupId && tree ? findGroup(tree, groupId)?.panes : null) ?? []
+
+  if (panes.length < 2 || slot < 1 || slot > panes.length) {
+    return false
+  }
+
+  activateTreePane(groupId!, panes[slot - 1])
 
   return true
 }

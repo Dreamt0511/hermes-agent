@@ -317,7 +317,8 @@ export function SessionTabMenu({
   children,
   onClose,
   onHideTabBar,
-  storedSessionId
+  storedSessionId,
+  tabPaneId
 }: {
   children: React.ReactElement
   /** Close this tab (tiles; the main tab passes nothing). */
@@ -325,6 +326,8 @@ export function SessionTabMenu({
   /** Hide the zone's tab bar (main tab only — the sticky bar's off switch). */
   onHideTabBar?: () => void
   storedSessionId: string
+  /** Layout-tree pane id — powers the Close-others/right/all verbs. */
+  tabPaneId: string
 }) {
   const sessions = useStore($sessions)
   const pinnedSessionIds = useStore($pinnedSessionIds)
@@ -345,6 +348,7 @@ export function SessionTabMenu({
         profile={stored?.profile}
         sessionId={storedSessionId}
         surface="tab"
+        tabPaneId={tabPaneId}
         title={tileTitle(storedSessionId)}
       >
         {children}
@@ -374,7 +378,7 @@ export function WorkspaceTabMenu({ children }: { children: React.ReactElement })
   }
 
   return (
-    <SessionTabMenu onHideTabBar={hideTabBar} storedSessionId={selected}>
+    <SessionTabMenu onHideTabBar={hideTabBar} storedSessionId={selected} tabPaneId="workspace">
       {children}
     </SessionTabMenu>
   )
@@ -394,7 +398,11 @@ export const watchSessionTiles = paneMirror<SessionTile>({
   title: tileTitle,
   render: storedSessionId => <SessionTilePane storedSessionId={storedSessionId} />,
   tabWrap: (storedSessionId, tab) => (
-    <SessionTabMenu onClose={() => requestCloseSessionTile(storedSessionId)} storedSessionId={storedSessionId}>
+    <SessionTabMenu
+      onClose={() => requestCloseSessionTile(storedSessionId)}
+      storedSessionId={storedSessionId}
+      tabPaneId={`session-tile:${storedSessionId}`}
+    >
       {tab}
     </SessionTabMenu>
   ),

@@ -1920,6 +1920,9 @@ export interface Translations {
     closeRunningTitle: string
     closeRunningBody: string
     closeRunningConfirm: string
+    closeOthers: string
+    closeToRight: string
+    closeAll: string
     split: (dir: string) => string
     move: (dir: string) => string
     dirUp: string
