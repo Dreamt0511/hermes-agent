@@ -23,7 +23,7 @@ import { findGroup } from '@/components/pane-shell/tree/model'
 import { $activeTreeGroup, $layoutTree, noteActiveTreeGroup } from '@/components/pane-shell/tree/store'
 import { readJson, writeJson } from '@/lib/storage'
 
-import { $activeProfile, normalizeProfileKey } from './profile'
+import { $activeGatewayProfile, normalizeProfileKey } from './profile'
 import { $activeSessionId, $selectedStoredSessionId } from './session'
 
 // ---------------------------------------------------------------------------
@@ -127,7 +127,11 @@ function loadTilesByProfile(): Record<string, StoredTile[]> {
 }
 
 const tilesByProfile = loadTilesByProfile()
-const profileKey = () => normalizeProfileKey($activeProfile.get())
+// Keyed by the GATEWAY profile: the rail's profile switch is a soft swap
+// ($activeGatewayProfile moves, no reload) — $activeProfile mirrors the
+// window's primary backend and never changes on a rail switch, so keying on
+// it left the previous profile's tiles registered (phantom "Session" tabs).
+const profileKey = () => normalizeProfileKey($activeGatewayProfile.get())
 
 // Runtime ids are process-scoped — never trust a persisted one, so the live
 // atom hydrates from the stored (runtime-less) tiles for the active profile.
@@ -153,7 +157,7 @@ function saveTiles(tiles: SessionTile[]) {
 // Profile switch: surface the new profile's tiles with runtime ids cleared so
 // they re-resume against the now-current gateway. (Fires immediately on
 // subscribe; harmless — the init value already matches.)
-$activeProfile.subscribe(() => {
+$activeGatewayProfile.subscribe(() => {
   $sessionTiles.set([...(tilesByProfile[profileKey()] ?? [])])
 })
 
