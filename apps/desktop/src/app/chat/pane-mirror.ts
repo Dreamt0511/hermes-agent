@@ -9,7 +9,7 @@
 import type { ReadableAtom } from 'nanostores'
 import type { ReactElement, ReactNode } from 'react'
 
-import { registerPaneCloser, removeTreePane } from '@/components/pane-shell/tree/store'
+import { registerPaneCloser, removeTreePane, treePanesWithPrefix } from '@/components/pane-shell/tree/store'
 import { registry } from '@/contrib/registry'
 import type { TileDock } from '@/store/session-states'
 
@@ -82,6 +82,16 @@ export function paneMirror<T>(cfg: PaneMirror<T>): () => void {
         entry.dispose()
         registered.delete(key)
         removeTreePane(paneId(key))
+      }
+    }
+
+    // Prune tree panes the SHARED tree persisted for a tile we never registered
+    // this session and that isn't wanted now — a profile switch reloads with the
+    // other profile's tile panes still stacked in. (`registered` is empty after a
+    // reload, so the loop above can't catch these.)
+    for (const id of treePanesWithPrefix(`${cfg.prefix}:`)) {
+      if (!wanted.has(id.slice(cfg.prefix.length + 1))) {
+        removeTreePane(id)
       }
     }
   }

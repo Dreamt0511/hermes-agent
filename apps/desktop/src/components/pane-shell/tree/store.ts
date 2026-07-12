@@ -274,6 +274,16 @@ export function closeAllTreeTabs(paneId: string): void {
   panes.filter(id => !isUncloseablePane(id)).forEach(closeTreePane)
 }
 
+/** Pane ids in the tree under a `${prefix}:` namespace — lets a mirror prune
+ *  panes the SHARED (cross-profile) tree persisted for tiles that no longer
+ *  back the current profile (a profile switch reloads with the other profile's
+ *  tile panes still stacked in). */
+export function treePanesWithPrefix(prefix: string): string[] {
+  const tree = $layoutTree.get()
+
+  return tree ? allPaneIds(tree).filter(id => id.startsWith(prefix)) : []
+}
+
 /** ⌘1…⌘9: activate the Nth tab of the FOCUSED zone (the interaction tracker's
  *  group), but only when it's a real tab strip (≥2 panes). Returns false so the
  *  caller falls back to its default (profile switch) — the number keys mean
